@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Control Panel</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --panel: #161b22;
+            --border: #30363d;
+            --text: #c9d1d9;
+            --text-dim: #8b949e;
+            --green: #238636;
+            --green-hover: #2ea043;
+            --blue: #1f6feb;
+            --blue-hover: #388bfd;
+            --terminal-bg: #010409;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            animation: fadeIn 0.6s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 40px 30px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+
+        h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 24px; }
+
+        /* 二维码容器发光动画 */
+        #qrcode-container {
+            display: inline-flex;
+            background: #fff;
+            padding: 16px;
+            border-radius: 12px;
+            position: relative;
+        }
+        
+        #qrcode-container::after {
+            content: '';
+            position: absolute;
+            top: -2px; left: -2px; right: -2px; bottom: -2px;
+            background: linear-gradient(45deg, var(--blue), #bc8cff);
+            border-radius: 14px;
+            z-index: -1;
+            filter: blur(8px);
+            opacity: 0.5;
+            animation: pulse 2s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.3; }
+            100% { opacity: 0.8; }
+        }
+
+        #qrcode-container img { display: block; max-width: 100%; height: auto; }
+
+        #file-section { display: none; }
+
+        .upload-btn {
+            background-color: var(--green);
+            color: #ffffff;
+            border: 1px solid rgba(240,246,252,0.1);
+            padding: 12px 28px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            margin-top: 10px;
+        }
+
+        .upload-btn:hover { background-color: var(--green-hover); transform: translateY(-1px); }
+        input[type="file"] { display: none; }
+
+        /* macOS 风格终端 */
+        .terminal-wrapper {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+
+        .terminal-header {
+            background: #21262d;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .mac-btns { display: flex; gap: 8px; }
+        .mac-btn { width: 12px; height: 12px; border-radius: 50%; }
+        .mac-btn.close { background: #ff5f56; }
+        .mac-btn.min { background: #ffbd2e; }
+        .mac-btn.max { background: #27c93f; }
+
+        .terminal-title { color: var(--text-dim); font-size: 13px; font-family: monospace; }
+        .toggle-icon { color: var(--text-dim); font-size: 12px; }
+
+        .terminal {
+            background: var(--terminal-bg);
+            color: #3fb950;
+            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            padding: 0 16px;
+            height: 0;
+            overflow-y: hidden;
+            transition: padding 0.3s ease, height 0.3s ease;
+        }
+
+        .terminal.expanded { padding: 16px; height: 280px; overflow-y: auto; }
+        .terminal-line { margin-bottom: 6px; word-break: break-all; }
+        .terminal-line.error { color: #f85149; }
+        .terminal-line.sys { color: #58a6ff; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="qr-section" class="panel">
+            <h2>Scan to Connect</h2>
+            <div id="qrcode-container"></div>
+        </div>
+
+        <div id="file-section" class="panel">
+            <h2 style="color: var(--green);">Device Connected</h2>
+            <p style="color: var(--text-dim); margin-bottom: 24px;">You can now transfer files securely.</p>
+            <input type="file" id="fileInput">
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">Select & Upload File</button>
+        </div>
+
+        <div class="terminal-wrapper">
+            <div class="terminal-header" onclick="toggleTerminal()">
+                <div class="mac-btns">
+                    <div class="mac-btn close"></div>
+                    <div class="mac-btn min"></div>
+                    <div class="mac-btn max"></div>
+                </div>
+                <div class="terminal-title">bash - system-logs</div>
+                <div class="toggle-icon" id="toggle-icon">▼</div>
+            </div>
+            <div class="terminal" id="terminal-box">
+                <div id="terminal-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function appendLog(msg, type = '') {
+            const content = document.getElementById('terminal-content');
+            const line = document.createElement('div');
+            line.className = `terminal-line ${type}`;
+            line.textContent = msg;
+            content.appendChild(line);
+            const box = document.getElementById('terminal-box');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function toggleTerminal() {
+            const box = document.getElementById('terminal-box');
+            const icon = document.getElementById('toggle-icon');
+            box.classList.toggle('expanded');
+            icon.textContent = box.classList.contains('expanded') ? '▲' : '▼';
+            if (box.classList.contains('expanded')) box.scrollTop = box.scrollHeight;
+        }
+
+        function switchToFileMode() {
+            document.getElementById('qr-section').style.display = 'none';
+            document.getElementById('file-section').style.display = 'block';
+            if (!document.getElementById('terminal-box').classList.contains('expanded')) {
+                toggleTerminal();
+            }
+        }
+
+        new QRCode(document.getElementById("qrcode-container"), {
+            text: window.location.origin + "/client", 
+            width: 200, height: 200,
+            colorDark : "#000000", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H
+        });
+
+        const eventSource = new EventSource('/api/sse');
+        
+        eventSource.onmessage = (event) => {
+            try {
+                const payload = JSON.parse(event.data);
+                if (payload.type === "log") {
+                    appendLog(payload.data, payload.data.includes("[Error]") ? "error" : "");
+                } else if (payload.type === "state" && payload.data === "corrected") {
+                    switchToFileMode();
+                }
+            } catch (e) { console.error(e); }
+        };
+
+        eventSource.onerror = () => appendLog("[Error] SSE connection lost. Reconnecting...", "error");
+
+        document.getElementById('fileInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                await fetch('/api/upload', { method: 'POST', body: formData });
+            } catch (err) {
+                appendLog(`[Error] Upload failed: ${err.message}`, "error");
+            }
+            e.target.value = '';
+        });
+    </script>
+</body>
+</html>
