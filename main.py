@@ -1,4 +1,5 @@
 from flask import Flask, jsonify, request,render_template,Response
+from werkzeug.serving import make_server
 import os
 import socket
 import threading
@@ -13,6 +14,7 @@ import json
 class ServerLink():
     def __init__(self):
         self.islink = False
+        self.filelist = []
         self.token = random.randint(1,4999)
         self.issse = False
     def try_link(self):
@@ -25,6 +27,7 @@ class ServerLink():
 class ClientLink():
     def __init__(self):
         self.islink = False
+        self.filelist = []
         self.token = random.randint(5000,9999)
         self.issse = False
     def try_link(self):
@@ -33,6 +36,7 @@ class ClientLink():
             return self.token
         else:
             return 0
+        
 
 app = Flask(__name__)
 server_event_queue = queue.Queue()
@@ -119,6 +123,16 @@ def getips():
         return jsonify({"ip":ips,"port":port})
     else:
         return jsonify({"ip":None,"port":0})
+
+@app.route("/client/link/")
+def clink():
+    if server_link.token == 0:
+        return jsonify({"code": 0})
+    CLink = client_link.try_link()
+    if CLink == 0:
+        return jsonify({"code": 0})
+    return jsonify({"code": CLink})
+
 @app.route("/server/sse/<token>")
 def server_sse_return(token):
     return Response(server_sse(token), mimetype="text/event-stream")
@@ -135,12 +149,36 @@ def server_sse(token):
                     yield ": keep-alive\n\n"
         except GeneratorExit:
                 pass
-        finally:
-            server_link.issse = False 
     else:
         yield f"data: {json.dumps({'type':'sys','message':'Invalid token'})}\n\n"
+@app.route("/client/sse/<token>")
+def client_sse_return(token):
+    return Response(client_sse(token), mimetype="text/event-stream")
+
+
+def client_sse(token):
+    if token == str(client_link.token) and client_link.issse == False:
+        client_link.issse = True
+        client_event_queue.put({"type":"sys","message":"link successfully"})
+        server_event_queue.put({"type":"sys","message":"Your device link successfully"})
+        try:
+            while True:
+                try:
+                    c_msg = client_event_queue.get(timeout=10)
+                    yield f"data: {json.dumps(c_msg)}\n\n"
+                except queue.Empty:
+                    yield ": keep-alive\n\n"
+        except GeneratorExit:
+                pass
+    else:
+        yield f"data: {json.dumps({'type':'sys','message':'Invalid token'})
+
+@app.route("")
 if __name__ == "__main__":
     clean_temp()
     ips = get_all_ips()
     port = get_available_port()
-    app.run(host="localhost",port=port,threaded=True)
+    sock = socket.create_server(("::", port), family=socket.AF_INET6, dualstack_ipv6=socket.has_dualstack_ipv6())
+    server = make_server("::", port, app, threaded=True, fd=sock.fileno())
+    server.log_startup()
+    server.serve_forever()

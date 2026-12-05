@@ -275,7 +275,8 @@ async function initWaitingArea() {
 
 let qrObj = null;
 function generateQR(ip, port) {
-    const url = `http://${ip}:${port}/client`;
+    const host = ip.includes(':') ? `[${ip}]` : ip;
+    const url = `http://${host}:${port}/client`;
     document.getElementById('qrcode').innerHTML = '';
     qrObj = new QRCode(document.getElementById('qrcode'), { text: url, width: 180, height: 180 });
     addLog(`QR updated: ${url}`);
@@ -294,7 +295,7 @@ function startSSE() {
         if (data.type === 'sys' && data.message === 'link successfully') {
             addLog('Connection successful! Loading main interface.');
             setConn('on', 'Connected');
-            document.getElementById('state-waiting').classList.add('hidden');
+            //document.getElementById('state-waiting').classList.add('hidden');
             document.getElementById('state-main').classList.remove('hidden');
             fetchFileList();
             startAutoRefresh();
