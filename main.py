@@ -171,9 +171,12 @@ def client_sse(token):
         except GeneratorExit:
                 pass
     else:
-        yield f"data: {json.dumps({'type':'sys','message':'Invalid token'})
+        yield f"data: {json.dumps({'type':'sys','message':'Invalid token'})}"
 
-@app.route("")
+@app.route("/server/")
+def s_upload():
+    pass
+
 if __name__ == "__main__":
     clean_temp()
     ips = get_all_ips()

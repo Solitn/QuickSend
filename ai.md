@@ -22,7 +22,7 @@ project/
 【电脑端 (Server)】
 1. GET  /                 主页 (localhost)
 2. GET  /sse/<token>      服务器端 SSE 链接
-3. POST /getip/           获取本机所有可用 IP 及端口
+3. GET /getip/           获取本机所有可用 IP 及端口
 4. POST /upload           服务器端上传文件
 5. GET  /download/<filename>?token=id  服务器端下载文件
 6. POST /filelist         获取双端文件列表
