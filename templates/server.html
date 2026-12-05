@@ -1,246 +1,380 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Server Control Panel</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <style>
-        :root {
-            --bg: #0d1117;
-            --panel: #161b22;
-            --border: #30363d;
-            --text: #c9d1d9;
-            --text-dim: #8b949e;
-            --green: #238636;
-            --green-hover: #2ea043;
-            --blue: #1f6feb;
-            --blue-hover: #388bfd;
-            --terminal-bg: #010409;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Console</title>
+<script src="/static/qr.js"></script>
+<style>
+:root{
+  --bg:#0b0d12;
+  --panel:rgba(255,255,255,.035);
+  --panel-strong:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.08);
+  --text:#e7ebf3;
+  --muted:#8a93a6;
+  --accent:#4f7dff;
+  --accent-2:#6b9bff;
+  --green:#2fd07a;
+  --amber:#ffb020;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(79,125,255,.14), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(107,155,255,.10), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+.app{max-width:940px;margin:0 auto;padding:32px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.hidden{display:none!important}
 
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+.header{display:flex;align-items:center;justify-content:space-between;padding:4px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 18px rgba(79,125,255,.35);position:relative}
+.brand-mark::after{content:"";position:absolute;inset:8px;border-radius:4px;background:rgba(255,255,255,.92)}
+.brand-name{font-size:16px;font-weight:700;letter-spacing:.2px}
+.conn-pill{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--border);font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#5c6474;transition:.3s}
+.dot.warn{background:var(--amber)}
+.dot.on{background:var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,208,122,.5)}70%{box-shadow:0 0 0 10px rgba(47,208,122,0)}100%{box-shadow:0 0 0 0 rgba(47,208,122,0)}}
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:28px}
+.init-card{text-align:center;padding:60px 28px}
+.init-card h2{margin:0 0 10px;font-size:22px;letter-spacing:.2px}
+.muted{color:var(--muted);font-size:14px;line-height:1.6}
+.small{font-size:13px;margin:16px 0 0}
+.hint{color:var(--amber);font-size:13px;margin:14px 0 0;min-height:18px}
 
-        .container {
-            width: 100%;
-            max-width: 700px;
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-            animation: fadeIn 0.6s ease;
-        }
+.btn{
+  appearance:none;border:none;cursor:pointer;font-family:inherit;
+  padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  box-shadow:0 10px 24px rgba(79,125,255,.28);
+  transition:transform .12s,box-shadow .2s,opacity .2s,background .2s;
+}
+.btn:hover{box-shadow:0 12px 28px rgba(79,125,255,.42)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
+.btn-ghost{background:var(--panel-strong);border:1px solid var(--border);box-shadow:none}
+.btn-ghost:hover{background:rgba(255,255,255,.1)}
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+.waiting-grid{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:start}
+.field-label{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-weight:600}
 
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 40px 30px;
-            text-align: center;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-        }
+.dropdown{position:relative;user-select:none}
+.dropdown-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:var(--panel-strong);border:1px solid var(--border);cursor:pointer;font-size:14px;transition:border-color .2s}
+.dropdown-trigger:hover{border-color:rgba(255,255,255,.18)}
+.dropdown-trigger::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin-top:-3px}
+.dropdown.open .dropdown-trigger::after{transform:rotate(-135deg);margin-top:3px}
+.dropdown-menu{position:absolute;top:calc(100% + 8px);left:0;right:0;background:#141821;border:1px solid var(--border);border-radius:12px;padding:6px;max-height:220px;overflow-y:auto;z-index:20;box-shadow:0 20px 50px rgba(0,0,0,.5);opacity:0;transform:translateY(-6px);pointer-events:none;transition:.18s}
+.dropdown.open .dropdown-menu{opacity:1;transform:translateY(0);pointer-events:auto}
+.dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px}
+.dropdown-item:hover{background:rgba(255,255,255,.06)}
+.dropdown-item input{accent-color:var(--accent)}
 
-        h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 24px; }
+.qr-frame{background:#fff;padding:14px;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
 
-        /* 二维码容器发光动画 */
-        #qrcode-container {
-            display: inline-flex;
-            background: #fff;
-            padding: 16px;
-            border-radius: 12px;
-            position: relative;
-        }
-        
-        #qrcode-container::after {
-            content: '';
-            position: absolute;
-            top: -2px; left: -2px; right: -2px; bottom: -2px;
-            background: linear-gradient(45deg, var(--blue), #bc8cff);
-            border-radius: 14px;
-            z-index: -1;
-            filter: blur(8px);
-            opacity: 0.5;
-            animation: pulse 2s infinite alternate;
-        }
+.terminal{border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);background:#07090d}
+.terminal-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--border)}
+.t-dot{width:11px;height:11px;border-radius:50%}
+.t-dot.red{background:#ff5f57}
+.t-dot.yellow{background:#febc2e}
+.t-dot.green{background:#28c840}
+.terminal-title{margin-left:8px;font-size:12px;color:var(--muted);letter-spacing:.4px}
+.terminal-body{height:220px;overflow-y:auto;padding:16px;font-family:"SF Mono",Consolas,"Cascadia Code",monospace;font-size:12.5px;line-height:1.7;color:#7ee2a8}
+.terminal-body::-webkit-scrollbar{width:8px}
+.terminal-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
 
-        @keyframes pulse {
-            0% { opacity: 0.3; }
-            100% { opacity: 0.8; }
-        }
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.section-head h3{margin:0;font-size:17px;letter-spacing:.2px}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.files-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.file-col{background:var(--panel-strong);border:1px solid var(--border);border-radius:14px;padding:16px;min-height:200px}
+.file-col h4{margin:0 0 12px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+.file-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;transition:background .15s}
+.file-item:hover{background:rgba(255,255,255,.05)}
+.file-name{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl{flex:none;font-size:12px;font-weight:600;color:var(--accent-2);text-decoration:none;padding:6px 12px;border-radius:8px;border:1px solid rgba(107,155,255,.35);transition:.15s}
+.dl:hover{background:rgba(79,125,255,.15);border-color:var(--accent-2)}
+.empty{color:#5c6474;font-size:13px;text-align:center;padding:28px 0}
 
-        #qrcode-container img { display: block; max-width: 100%; height: auto; }
-
-        #file-section { display: none; }
-
-        .upload-btn {
-            background-color: var(--green);
-            color: #ffffff;
-            border: 1px solid rgba(240,246,252,0.1);
-            padding: 12px 28px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 500;
-            transition: all 0.2s;
-            margin-top: 10px;
-        }
-
-        .upload-btn:hover { background-color: var(--green-hover); transform: translateY(-1px); }
-        input[type="file"] { display: none; }
-
-        /* macOS 风格终端 */
-        .terminal-wrapper {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-        }
-
-        .terminal-header {
-            background: #21262d;
-            padding: 10px 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 1px solid var(--border);
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .mac-btns { display: flex; gap: 8px; }
-        .mac-btn { width: 12px; height: 12px; border-radius: 50%; }
-        .mac-btn.close { background: #ff5f56; }
-        .mac-btn.min { background: #ffbd2e; }
-        .mac-btn.max { background: #27c93f; }
-
-        .terminal-title { color: var(--text-dim); font-size: 13px; font-family: monospace; }
-        .toggle-icon { color: var(--text-dim); font-size: 12px; }
-
-        .terminal {
-            background: var(--terminal-bg);
-            color: #3fb950;
-            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-            font-size: 13px;
-            line-height: 1.6;
-            padding: 0 16px;
-            height: 0;
-            overflow-y: hidden;
-            transition: padding 0.3s ease, height 0.3s ease;
-        }
-
-        .terminal.expanded { padding: 16px; height: 280px; overflow-y: auto; }
-        .terminal-line { margin-bottom: 6px; word-break: break-all; }
-        .terminal-line.error { color: #f85149; }
-        .terminal-line.sys { color: #58a6ff; }
-    </style>
+@media (max-width:720px){
+  .waiting-grid{grid-template-columns:1fr}
+  .qr-frame{justify-self:center}
+  .files-grid{grid-template-columns:1fr}
+  .app{padding:20px 16px 48px}
+  .card{padding:22px}
+}
+</style>
 </head>
 <body>
+<div class="app">
 
-    <div class="container">
-        <div id="qr-section" class="panel">
-            <h2>Scan to Connect</h2>
-            <div id="qrcode-container"></div>
-        </div>
-
-        <div id="file-section" class="panel">
-            <h2 style="color: var(--green);">Device Connected</h2>
-            <p style="color: var(--text-dim); margin-bottom: 24px;">You can now transfer files securely.</p>
-            <input type="file" id="fileInput">
-            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">Select & Upload File</button>
-        </div>
-
-        <div class="terminal-wrapper">
-            <div class="terminal-header" onclick="toggleTerminal()">
-                <div class="mac-btns">
-                    <div class="mac-btn close"></div>
-                    <div class="mac-btn min"></div>
-                    <div class="mac-btn max"></div>
-                </div>
-                <div class="terminal-title">bash - system-logs</div>
-                <div class="toggle-icon" id="toggle-icon">▼</div>
-            </div>
-            <div class="terminal" id="terminal-box">
-                <div id="terminal-content"></div>
-            </div>
-        </div>
+  <div class="header">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-name">Server Console</div>
     </div>
+    <div class="conn-pill">
+      <span class="dot" id="conn-dot"></span>
+      <span id="conn-label">Idle</span>
+    </div>
+  </div>
 
-    <script>
-        function appendLog(msg, type = '') {
-            const content = document.getElementById('terminal-content');
-            const line = document.createElement('div');
-            line.className = `terminal-line ${type}`;
-            line.textContent = msg;
-            content.appendChild(line);
-            const box = document.getElementById('terminal-box');
-            box.scrollTop = box.scrollHeight;
+  <section id="state-init" class="card init-card">
+    <h2>Establish Connection</h2>
+    <p class="muted">Request a session token, then pair with a mobile client via QR code.</p>
+    <p><button class="btn" id="btn-link" style="margin-top:12px">Connect</button></p>
+    <p class="hint" id="init-status"></p>
+  </section>
+
+  <section id="state-waiting" class="card hidden">
+    <div class="waiting-grid">
+      <div>
+        <label class="field-label">Network Interface</label>
+        <div class="dropdown" id="ip-dropdown">
+          <div class="dropdown-trigger" id="ip-trigger">Fetching IPs...</div>
+          <div class="dropdown-menu" id="ip-menu"></div>
+        </div>
+        <p class="muted small">Scan the QR code with your phone to pair. Both devices must be on the same network.</p>
+      </div>
+      <div class="qr-frame"><div id="qrcode"></div></div>
+    </div>
+  </section>
+
+  <section class="terminal">
+    <div class="terminal-bar">
+      <span class="t-dot red"></span>
+      <span class="t-dot yellow"></span>
+      <span class="t-dot green"></span>
+      <span class="terminal-title">system.log</span>
+    </div>
+    <div id="log-box" class="terminal-body">Loading system logs...<br></div>
+  </section>
+
+  <section id="state-main" class="card hidden">
+    <div class="section-head">
+      <h3>File Transfer</h3>
+      <div class="toolbar">
+        <input type="file" id="file-input" multiple style="display:none">
+        <button class="btn" id="btn-upload">Upload Files</button>
+        <button class="btn btn-ghost" id="btn-refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="hint" id="upload-status"></p>
+    <div class="files-grid">
+      <div class="file-col">
+        <h4>From Client</h4>
+        <div id="list-client"><div class="empty">No files yet</div></div>
+      </div>
+      <div class="file-col">
+        <h4>Server Files</h4>
+        <div id="list-server"><div class="empty">No files yet</div></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script>
+let token = 0;
+let eventSource = null;
+
+const logBox = document.getElementById('log-box');
+const connDot = document.getElementById('conn-dot');
+const connLabel = document.getElementById('conn-label');
+
+function setConn(state, label) {
+    connDot.className = 'dot' + (state === 'on' ? ' on' : state === 'warn' ? ' warn' : '');
+    connLabel.innerText = label;
+}
+
+function addLog(msg) {
+    const time = new Date().toLocaleTimeString();
+    logBox.innerHTML += `[${time}] ${msg}<br>`;
+    logBox.scrollTop = logBox.scrollHeight;
+}
+
+document.getElementById('btn-link').onclick = async () => {
+    document.getElementById('init-status').innerText = 'Connecting...';
+    setConn('warn', 'Connecting');
+    try {
+        const res = await fetch('/server/link').then(r => r.json());
+
+        if (res.code === 0) {
+            document.getElementById('init-status').innerText = 'Connection failed, token pool exhausted';
+            setConn('', 'Idle');
+            addLog('Link request failed');
+            return;
         }
 
-        function toggleTerminal() {
-            const box = document.getElementById('terminal-box');
-            const icon = document.getElementById('toggle-icon');
-            box.classList.toggle('expanded');
-            icon.textContent = box.classList.contains('expanded') ? '▲' : '▼';
-            if (box.classList.contains('expanded')) box.scrollTop = box.scrollHeight;
+        token = res.code;
+        addLog(`Link success, Server Token: ${token}`);
+        setConn('warn', 'Waiting');
+
+        document.getElementById('state-init').classList.add('hidden');
+        document.getElementById('state-waiting').classList.remove('hidden');
+
+        initWaitingArea();
+        startSSE();
+
+    } catch (err) {
+        document.getElementById('init-status').innerText = 'Network Error';
+        setConn('', 'Idle');
+    }
+};
+
+async function initWaitingArea() {
+    try {
+        const res = await fetch('/server/getip/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token })
+        }).then(r => r.json());
+
+        const menu = document.getElementById('ip-menu');
+        menu.innerHTML = '';
+
+        if (!res.ip || res.ip.length === 0) {
+            menu.innerHTML = '<div class="dropdown-item">No IP found</div>';
+            return;
         }
 
-        function switchToFileMode() {
-            document.getElementById('qr-section').style.display = 'none';
-            document.getElementById('file-section').style.display = 'block';
-            if (!document.getElementById('terminal-box').classList.contains('expanded')) {
-                toggleTerminal();
-            }
-        }
-
-        new QRCode(document.getElementById("qrcode-container"), {
-            text: window.location.origin + "/client", 
-            width: 200, height: 200,
-            colorDark : "#000000", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H
+        res.ip.forEach((ip, index) => {
+            const label = document.createElement('label');
+            label.className = 'dropdown-item';
+            label.innerHTML = `<input type="radio" name="ip" value="${ip}" ${index === 0 ? 'checked' : ''}> ${ip}`;
+            menu.appendChild(label);
         });
 
-        const eventSource = new EventSource('/api/sse');
-        
-        eventSource.onmessage = (event) => {
-            try {
-                const payload = JSON.parse(event.data);
-                if (payload.type === "log") {
-                    appendLog(payload.data, payload.data.includes("[Error]") ? "error" : "");
-                } else if (payload.type === "state" && payload.data === "corrected") {
-                    switchToFileMode();
-                }
-            } catch (e) { console.error(e); }
+        const defaultIp = res.ip[0];
+        document.getElementById('ip-trigger').innerText = defaultIp;
+        generateQR(defaultIp, res.port);
+
+        const trigger = document.getElementById('ip-trigger');
+        const dropdown = document.getElementById('ip-dropdown');
+        trigger.onclick = (e) => { e.stopPropagation(); dropdown.classList.toggle('open'); };
+        document.onclick = (e) => { if(!dropdown.contains(e.target)) dropdown.classList.remove('open'); };
+
+        menu.onchange = (e) => {
+            if(e.target.name === 'ip') {
+                trigger.innerText = e.target.value;
+                generateQR(e.target.value, res.port);
+                dropdown.classList.remove('open');
+            }
         };
+    } catch (err) {
+        addLog('Failed to fetch IPs');
+    }
+}
 
-        eventSource.onerror = () => appendLog("[Error] SSE connection lost. Reconnecting...", "error");
+let qrObj = null;
+function generateQR(ip, port) {
+    const url = `http://${ip}:${port}/client`;
+    document.getElementById('qrcode').innerHTML = '';
+    qrObj = new QRCode(document.getElementById('qrcode'), { text: url, width: 180, height: 180 });
+    addLog(`QR updated: ${url}`);
+}
 
-        document.getElementById('fileInput').addEventListener('change', async (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const formData = new FormData();
-            formData.append('file', file);
-            try {
-                await fetch('/api/upload', { method: 'POST', body: formData });
-            } catch (err) {
-                appendLog(`[Error] Upload failed: ${err.message}`, "error");
-            }
-            e.target.value = '';
-        });
-    </script>
+function startSSE() {
+    eventSource = new EventSource(`/server/sse/${token}`);
+
+    eventSource.onopen = () => addLog('SSE channel established, waiting for client...');
+    eventSource.onerror = () => { addLog('SSE disconnected, reconnecting...'); setConn('warn', 'Reconnecting'); };
+
+    eventSource.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        addLog(`[Push Received] ${JSON.stringify(data)}`);
+
+        if (data.type === 'sys' && data.message === 'link successfully') {
+            addLog('Connection successful! Loading main interface.');
+            setConn('on', 'Connected');
+            document.getElementById('state-waiting').classList.add('hidden');
+            document.getElementById('state-main').classList.remove('hidden');
+            fetchFileList();
+            startAutoRefresh();
+        }
+
+        if (data.type === 'sys' && data.success !== undefined) {
+            addLog(`Upload result: ${data.success} success, ${data.fail} failed`);
+        }
+    };
+}
+
+const btnUpload = document.getElementById('btn-upload');
+const fileInput = document.getElementById('file-input');
+const uploadStatus = document.getElementById('upload-status');
+
+btnUpload.onclick = () => fileInput.click();
+
+fileInput.onchange = async () => {
+    if (fileInput.files.length === 0) return;
+
+    btnUpload.disabled = true;
+    uploadStatus.innerText = 'Uploading, please wait...';
+
+    const formData = new FormData();
+    formData.append('token', token);
+    formData.append('role', 'server');
+    for (let i = 0; i < fileInput.files.length; i++) {
+        formData.append('files', fileInput.files[i]);
+    }
+
+    try {
+        const res = await fetch('/server/upload', { method: 'POST', body: formData }).then(r => r.json());
+        addLog(`Upload complete: ${res.success} success, ${res.fail} failed`);
+    } catch (err) {
+        addLog('Upload request error');
+    } finally {
+        fileInput.value = '';
+        btnUpload.disabled = false;
+        uploadStatus.innerText = '';
+        fetchFileList();
+    }
+};
+
+async function fetchFileList() {
+    if (!token) return;
+    try {
+        const res = await fetch('/server/filelist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token })
+        }).then(r => r.json());
+
+        renderList('list-client', res.client);
+        renderList('list-server', res.server);
+    } catch (err) {
+        console.error('Failed to refresh list');
+    }
+}
+
+function renderList(elementId, files) {
+    const container = document.getElementById(elementId);
+    if (!files || files.length === 0) {
+        container.innerHTML = '<div class="empty">No files yet</div>';
+        return;
+    }
+    container.innerHTML = files.map(f => `
+        <div class="file-item">
+            <span class="file-name">${f}</span>
+            <a class="dl" href="/server/download/${f}?token=${token}">Download</a>
+        </div>
+    `).join('');
+}
+
+let refreshTimer = null;
+function startAutoRefresh() {
+    if(refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(fetchFileList, 5000);
+}
+
+document.getElementById('btn-refresh').onclick = fetchFileList;
+</script>
 </body>
 </html>

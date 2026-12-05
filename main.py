@@ -2,12 +2,44 @@ from flask import Flask, jsonify, request,render_template,Response
 import os
 import socket
 import threading
-import webbrowser
 import sys
 import queue
+import random
+import shutil
+import platform
+import subprocess
+import re
 import json
+class ServerLink():
+    def __init__(self):
+        self.islink = False
+        self.token = random.randint(1,4999)
+        self.issse = False
+    def try_link(self):
+        if self.islink == False:
+            self.islink = True
+            return self.token
+        else:
+            return 0
+
+class ClientLink():
+    def __init__(self):
+        self.islink = False
+        self.token = random.randint(5000,9999)
+        self.issse = False
+    def try_link(self):
+        if self.islink == False:
+            self.islink = True
+            return self.token
+        else:
+            return 0
+
 app = Flask(__name__)
-event_queue = queue.Queue()
+server_event_queue = queue.Queue()
+client_event_queue = queue.Queue()
+server_link = ServerLink()
+client_link = ClientLink()
+
 
 def get_available_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -15,48 +47,100 @@ def get_available_port():
         port = s.getsockname()[1]
     return port
 
-@app.route('/', methods=['GET'])
-def home():
-    return render_template('server.html')
+def get_all_ips():
+    ips = set()
+    ips.add("127.0.0.1")
+    ips.add("::1")
 
-@app.route('/client/', methods=['GET'])
+    try:
+        hostname = socket.gethostname()
+        for res in socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM):
+            ip = res[4][0]
+            ips.add(ip)
+    except Exception:
+        pass
+
+    sys_os = platform.system()
+
+    try:
+        if sys_os == "Windows":
+            output = subprocess.check_output("ipconfig", encoding='gbk', errors='ignore')
+            ipv4_list = re.findall(r'IPv4 [ .]*: ([0-9.]+)', output)
+            ipv6_list = re.findall(r'IPv6 [ .]*: ([a-fA-F0-9:]+)', output)
+            for ip in ipv4_list: ips.add(ip)
+            for ip in ipv6_list: ips.add(ip)
+        elif sys_os in ["Linux", "Darwin"]:
+            output = subprocess.check_output(["ifconfig"], encoding='utf-8', errors='ignore')
+            ipv4_list = re.findall(r'inet\s+(?:addr:)?([0-9.]+)', output)
+            ipv6_list = re.findall(r'inet6\s+(?:addr:)?([a-fA-F0-9:]+)', output)
+            for ip in ipv4_list: ips.add(ip)
+            for ip in ipv6_list:
+                if '%' in ip:
+                    ip = ip.split('%')[0]
+                ips.add(ip)
+    except Exception:
+        pass
+
+    return sorted([ip for ip in ips if ip])
+
+def clean_temp():
+    temp_dir=os.path.join(os.getcwd(),"temp")
+    if os.path.exists(temp_dir) and not os.path.isdir(temp_dir):
+        os.remove(temp_dir)
+    os.makedirs(temp_dir,exist_ok=True)
+    for name in os.listdir(temp_dir):
+        p = os.path.join(temp_dir, name)
+        if os.path.isdir(p) and not os.path.islink(p):
+            shutil.rmtree(p)
+        else:
+            os.remove(p)
+@app.route("/server/")
+@app.route("/")
+def server():
+    return render_template("server.html")
+
+@app.route("/client/")
 def client():
-    return render_template('client.html')
+    return render_template("client.html")
 
-@app.route('/api/sse', methods=['GET'])
-def stream_sse():
-    def generate():
-        init_msg = {"type": "log", "data": "[System] SSE connection established."}
-        yield f'data: {json.dumps(init_msg)}\n\n'
-        
-        while True:
-            try:
-                msg = event_queue.get(timeout=10)
-                yield f'data: {msg}\n\n'
-            except queue.Empty:
-                yield ': keep-alive\n\n'
-                
-    return Response(generate(), mimetype='text/event-stream')
-                
-def open_browser(port):
-    webbrowser.open_new(f"http://localhost:{port}")
+@app.route("/server/link/")
+def slink():
+    Slink=server_link.try_link()
+    if Slink == 0:
+        return jsonify({"code":0})
+    else:
+        return jsonify({"code":Slink})
 
-if __name__ == '__main__':
+@app.route("/server/getip/",methods=['POST'])
+def getips():
+    requ_json = request.get_json()
+    token = requ_json.get('token')
+    if token == server_link.token:
+        return jsonify({"ip":ips,"port":port})
+    else:
+        return jsonify({"ip":None,"port":0})
+@app.route("/server/sse/<token>")
+def server_sse_return(token):
+    return Response(server_sse(token), mimetype="text/event-stream")
+def server_sse(token):
+    if token == str(server_link.token) and server_link.issse == False:
+        server_link.issse = True
+        server_event_queue.put({"type":"sys","message":"link successfully"})
+        try:
+            while True:
+                try:
+                    s_msg = server_event_queue.get(timeout=10)
+                    yield f"data: {json.dumps(s_msg)}\n\n"
+                except queue.Empty:
+                    yield ": keep-alive\n\n"
+        except GeneratorExit:
+                pass
+        finally:
+            server_link.issse = False 
+    else:
+        yield f"data: {json.dumps({'type':'sys','message':'Invalid token'})}\n\n"
+if __name__ == "__main__":
+    clean_temp()
+    ips = get_all_ips()
     port = get_available_port()
-    noopen = False
-
-    for arg in sys.argv[1:]:
-        if arg == '--noopen':
-            noopen = True
-        elif arg.isdigit():
-            port = int(arg)
-
-    print("========================================")
-    print(f"Starting server on port {port}...")
-    if noopen:
-        print("Browser auto-open is disabled.")
-    print("========================================")
-    if not noopen:
-        threading.Timer(1.5, open_browser, args=[port]).start()
-
-    app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
+    app.run(host="localhost",port=port,threaded=True)
