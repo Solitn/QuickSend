@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickSend · Server</title>
+<script src="/static/qr.js"></script>
+<style>
+:root {
+  --color-bg: #0b0c0e;
+  --color-surface: #121417;
+  --color-surface-2: #181b20;
+  --color-border: #23262c;
+  --color-border-strong: #34383f;
+
+  --color-ink: #ecede8;
+  --color-ink-2: #b3b6ba;
+  --color-muted: #7a7e84;
+  --color-faint: #4a4d53;
+
+  --color-accent: #d6f24a;
+  --color-accent-hover: #e2fa66;
+  --color-accent-ink: #0b0c0e;
+
+  --color-ok: #5fbf8f;
+  --color-warn: #e0a458;
+  --color-danger: #e06a5a;
+
+  --font-display: "JetBrains Mono", "IBM Plex Mono", ui-monospace,
+                  "SF Mono", Menlo, Consolas, monospace;
+  --font-body: "Charter", "Bitstream Charter", "Iowan Old Style",
+               Georgia, serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace,
+               "SF Mono", Menlo, Consolas, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.hidden { display: none !important; }
+
+.app {
+  max-width: 760px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- header ---------- */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+.brand-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  position: relative;
+  flex: none;
+}
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  left: 5px; right: 5px; top: 50%;
+  height: 2px;
+  background: var(--color-accent-ink);
+  transform: translateY(-50%);
+}
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--color-ink);
+}
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--color-muted);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--color-faint);
+  flex: none;
+}
+.dot.warn { background: var(--color-warn); }
+.dot.on   { background: var(--color-ok); }
+
+/* ---------- buttons ---------- */
+.btn {
+  appearance: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--color-accent-ink);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-5);
+  cursor: pointer;
+  transition: background .15s var(--ease-out),
+              border-color .15s var(--ease-out),
+              color .15s var(--ease-out),
+              transform .1s var(--ease-out);
+}
+.btn:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.btn:disabled {
+  background: transparent;
+  color: var(--color-muted);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+  transform: none;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+.btn-ghost:hover { background: var(--color-surface-2); border-color: var(--color-faint); }
+.btn-ghost:active { background: var(--color-border); color: var(--color-ink); }
+.btn-ghost:disabled {
+  background: transparent;
+  color: var(--color-muted);
+  border-color: var(--color-border);
+}
+
+/* ---------- panels: no cards, hairlines only ---------- */
+.card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: var(--space-6) var(--space-5);
+}
+.card h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 40px;
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  margin: 0 0 var(--space-4);
+  color: var(--color-ink);
+}
+.muted {
+  color: var(--color-muted);
+  font-size: 16px;
+  margin: 0;
+  max-width: 46ch;
+}
+.small { font-size: 14px; margin-top: var(--space-3); }
+
+.hint {
+  color: var(--color-warn);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: var(--space-4) 0 0;
+  min-height: 1.5em;
+}
+.hint.is-ok { color: var(--color-ok); }
+
+/* ---------- init ---------- */
+.init-card { padding-top: var(--space-7); padding-bottom: var(--space-7); }
+.init-card h2 { font-size: 48px; }
+.init-card .btn { padding: var(--space-4) var(--space-7); margin-top: var(--space-5); }
+.init-card .hint { margin-top: var(--space-4); }
+
+/* ---------- waiting ---------- */
+.waiting-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-6);
+  align-items: start;
+}
+.waiting-grid > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.field-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-bottom: var(--space-2);
+}
+.dropdown { position: relative; user-select: none; }
+.dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink);
+  transition: border-color .15s var(--ease-out);
+}
+.dropdown-trigger:hover { border-color: var(--color-faint); }
+.dropdown-trigger:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dropdown-trigger::after {
+  content: "▾";
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1;
+  transition: transform .15s var(--ease-out);
+}
+.dropdown.open .dropdown-trigger::after { transform: rotate(180deg); }
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0; right: 0;
+  z-index: 20;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1);
+  max-height: 240px;
+  overflow-y: auto;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity .15s var(--ease-out), transform .15s var(--ease-out);
+}
+.dropdown.open .dropdown-menu {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.dropdown-item:hover { background: var(--color-surface); color: var(--color-ink); }
+.dropdown-item input { accent-color: var(--color-accent); margin: 0; }
+
+.qr-frame {
+  background: var(--color-ink);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  line-height: 0;
+  width: 216px;
+  height: 216px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.qr-frame img, .qr-frame canvas { display: block; }
+#qrcode:empty::before {
+  content: "QR";
+  color: var(--color-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: .08em;
+}
+
+/* ---------- transfer ---------- */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+.section-head h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -.03em;
+  margin: 0;
+  color: var(--color-ink);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.files-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+.file-col {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: var(--space-4) 0 0;
+  min-height: 160px;
+}
+.file-col h4 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin: 0 0 var(--space-3);
+}
+#list-client, #list-server { max-height: 240px; overflow-y: auto; }
+
+.file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  font-size: 14px;
+}
+.file-item:first-child { border-top: 0; }
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.dl {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  text-decoration: none;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  transition: color .15s var(--ease-out), border-color .15s var(--ease-out);
+}
+.dl:hover { color: var(--color-ink); border-color: var(--color-border-strong); }
+.dl:active { background: var(--color-ink); color: var(--color-bg); border-color: var(--color-ink); }
+.dl:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+/* skeleton rows — the only animation: it communicates loading */
+.item-skeleton { gap: var(--space-4); }
+.skeleton {
+  display: block;
+  width: 60%;
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+.skeleton-short { width: var(--space-7); }
+@keyframes pulse { from { opacity: .45; } to { opacity: .9; } }
+
+.empty {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: var(--space-4) 0;
+}
+
+#file-state {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+#file-state .hint { margin: 0 0 var(--space-3); color: var(--color-danger); }
+#file-state .btn { padding: var(--space-2) var(--space-4); font-size: 11px; }
+
+/* ---------- terminal ---------- */
+.terminal {
+  order: 3;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  overflow: hidden;
+}
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+.t-dot { display: none; }
+.terminal-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-left: 0;
+}
+.terminal-body {
+  height: 180px;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--color-ink-2);
+}
+.terminal-body:empty::before {
+  content: "Ready for a session. Connection and file activity will appear here.";
+  color: var(--color-muted);
+}
+.terminal-body::-webkit-scrollbar { width: var(--space-2); }
+.terminal-body::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 720px) {
+  .header { padding: var(--space-4); }
+  .card { padding: var(--space-5) var(--space-4); }
+  .terminal-bar  { padding: var(--space-3) var(--space-4); }
+  .terminal-body { padding: var(--space-4); }
+  .init-card h2 { font-size: 32px; }
+  .card h2 { font-size: 32px; }
+  .waiting-grid { grid-template-columns: 1fr; gap: var(--space-4); }
+  .qr-frame { justify-self: start; }
+  .files-grid { grid-template-columns: 1fr; gap: var(--space-5); }
+  .section-head h3 { font-size: 20px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-name">QuickSend</div>
+    </div>
+    <div class="conn-pill" role="status" aria-live="polite">
+      <span class="dot" id="conn-dot"></span>
+      <span id="conn-label">Idle</span>
+    </div>
+  </div>
+
+  <section id="state-init" class="card init-card">
+    <h2>Establish Connection</h2>
+    <p class="muted">Request a session token, then pair with a device via QR code.</p>
+    <p><button class="btn" id="btn-link">Connect</button></p>
+    <p class="hint" id="init-status"></p>
+  </section>
+
+  <section id="state-waiting" class="card hidden">
+    <div class="waiting-grid">
+      <div>
+        <label class="field-label" for="ip-trigger">Network Interface</label>
+        <div class="dropdown" id="ip-dropdown">
+          <div class="dropdown-trigger" id="ip-trigger" role="button" tabindex="0">Fetching IPs...</div>
+          <div class="dropdown-menu" id="ip-menu"></div>
+        </div>
+        <p class="muted small">Scan the QR code with your device to pair. Both devices must be on the same network.</p>
+      </div>
+      <div class="qr-frame"><div id="qrcode"></div></div>
+    </div>
+  </section>
+
+  <section class="terminal">
+    <div class="terminal-bar">
+      <span class="t-dot red"></span>
+      <span class="t-dot yellow"></span>
+      <span class="t-dot green"></span>
+      <span class="terminal-title">system.log</span>
+    </div>
+    <div id="log-box" class="terminal-body" aria-live="polite"></div>
+  </section>
+
+  <section id="state-main" class="card hidden">
+    <div class="section-head">
+      <h3>Transfer</h3>
+      <div class="toolbar">
+        <input type="file" id="file-input" multiple hidden>
+        <button class="btn" id="btn-upload">Upload Files</button>
+        <button class="btn btn-ghost" id="btn-refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="hint" id="upload-status" role="status"></p>
+    <div id="file-state" hidden>
+      <p class="hint" id="file-state-text"></p>
+      <button class="btn btn-ghost" id="btn-retry" type="button">Reload</button>
+    </div>
+    <div class="files-grid">
+      <div class="file-col">
+        <h4>From Device</h4>
+        <div id="list-client" aria-busy="false"></div>
+      </div>
+      <div class="file-col">
+        <h4>Server Files</h4>
+        <div id="list-server" aria-busy="false"></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ============================================================
+// UI Module
+// ============================================================
+const UI = (() => {
+  const $ = id => document.getElementById(id);
+
+  function page(name, visible) {
+    const el = $('state-' + name);
+    if (!el) return;
+    el.classList.toggle('hidden', !visible);
+  }
+
+  function show(id) { $(id)?.classList.remove('hidden'); }
+  function hide(id) { $(id)?.classList.add('hidden'); }
+
+  function conn(state, label) {
+    const dot = $('conn-dot');
+    const txt = $('conn-label');
+    if (!dot || !txt) return;
+    dot.className = 'dot' + (state === 'on' ? ' on' : state === 'warn' ? ' warn' : '');
+    txt.textContent = label || '';
+  }
+
+  function log(msg) {
+    const box = $('log-box');
+    if (!box) return;
+    const line = document.createElement('div');
+    line.textContent = `[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] ${msg}`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function clearLog() {
+    const box = $('log-box');
+    if (box) box.innerHTML = '';
+  }
+
+  function upload(text, disabled) {
+    const s = $('upload-status');
+    const b = $('btn-upload');
+    if (s) s.textContent = text || '';
+    if (b && typeof disabled === 'boolean') b.disabled = disabled;
+  }
+
+  function files(side, list, hrefBuilder, state) {
+    const box = $('list-' + side);
+    if (!box) return;
+    box.innerHTML = '';
+
+    if (state === 'loading') {
+      box.setAttribute('aria-busy', 'true');
+      for (let i = 0; i < 2; i++) {
+        const sk = document.createElement('div');
+        sk.className = 'file-item item-skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        sk.innerHTML = '<span class="skeleton"></span><span class="skeleton skeleton-short"></span>';
+        box.appendChild(sk);
+      }
+      return;
+    }
+
+    box.setAttribute('aria-busy', 'false');
+
+    if (state === 'error') {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Could not load the file list. Use Reload above.';
+      box.appendChild(empty);
+      return;
+    }
+
+    if (!list || list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = side === 'client' ? 'Nothing from the device yet.' : 'No files on this server yet.';
+      box.appendChild(empty);
+      return;
+    }
+
+    list.forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'file-item';
+
+      const text = document.createElement('span');
+      text.className = 'file-name';
+      text.textContent = name;
+
+      const link = document.createElement('a');
+      link.className = 'dl';
+      link.textContent = 'Download';
+      link.href = hrefBuilder ? hrefBuilder(name) : '#';
+
+      row.appendChild(text);
+      row.appendChild(link);
+      box.appendChild(row);
+    });
+  }
+
+  function ipList(ips, onSelect) {
+    const menu = $('ip-menu');
+    const trigger = $('ip-trigger');
+    const dropdown = $('ip-dropdown');
+    if (!menu || !trigger || !dropdown) return;
+
+    menu.innerHTML = '';
+    if (!ips || ips.length === 0) {
+      const none = document.createElement('div');
+      none.className = 'dropdown-item';
+      none.textContent = 'No IP found';
+      menu.appendChild(none);
+      return;
+    }
+
+    ips.forEach((ip, i) => {
+      const label = document.createElement('label');
+      label.className = 'dropdown-item';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'ip';
+      input.value = ip;
+      input.checked = i === 0;
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(ip));
+      menu.appendChild(label);
+    });
+
+    trigger.textContent = ips[0];
+
+    trigger.onclick = e => { e.stopPropagation(); dropdown.classList.toggle('open'); };
+    trigger.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dropdown.classList.toggle('open'); }
+    };
+    document.onclick = e => { if (!dropdown.contains(e.target)) dropdown.classList.remove('open'); };
+
+    menu.onchange = e => {
+      if (e.target.name === 'ip') {
+        trigger.textContent = e.target.value;
+        dropdown.classList.remove('open');
+        if (onSelect) onSelect(e.target.value);
+      }
+    };
+  }
+
+  return { page, show, hide, conn, log, clearLog, upload, files, ipList };
+})();
+
+// ============================================================
+// QR Module
+// ============================================================
+const QR = (() => {
+  function show(ip, port, token) {
+    const host = ip.includes(':') ? `[${ip}]` : ip;
+    const url = `http://${host}:${port}/client?token=${token}`;
+    const box = document.getElementById('qrcode');
+    if (!box) return null;
+    void box.offsetWidth;
+    box.innerHTML = '';
+    new QRCode(box, { text: url, width: 180, height: 180 });
+    UI.log('QR: ' + url);
+    return url;
+  }
+  function clear() {
+    const box = document.getElementById('qrcode');
+    if (box) box.innerHTML = '';
+  }
+  return { show, clear };
+})();
+
+// ============================================================
+// Server business logic
+// ============================================================
+UI.conn('', 'Idle');
+UI.log('Ready');
+
+var connected = false;
+var sse = null;
+var serverToken = null;
+var clientToken = null;
+
+async function refreshFiles() {
+  if (!serverToken) return;
+  const stateBox = document.getElementById('file-state');
+  if (stateBox) stateBox.hidden = true;
+  UI.files('client', [], null, 'loading');
+  UI.files('server', [], null, 'loading');
+  try {
+    const res = await fetch('/server/filelist/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: String(serverToken) })
+    }).then(r => r.json());
+    if (!res.ok || !res.data) {
+      const msg = res.error ? res.error.message : 'request failed';
+      UI.log('File list: ' + msg);
+      UI.files('client', [], null, 'error');
+      UI.files('server', [], null, 'error');
+      if (stateBox) {
+        const t = document.getElementById('file-state-text');
+        if (t) t.textContent = 'Could not load the file list: ' + msg;
+        stateBox.hidden = false;
+      }
+      return;
+    }
+    const href = n => `/server/download/${encodeURIComponent(n)}?token=${encodeURIComponent(serverToken)}`;
+    UI.files('client', res.data.client, href);
+    UI.files('server', res.data.server, href);
+  } catch (err) {
+    UI.log('File list error: ' + err);
+    UI.files('client', [], null, 'error');
+    UI.files('server', [], null, 'error');
+    if (stateBox) {
+      const t = document.getElementById('file-state-text');
+      if (t) t.textContent = 'Could not load the file list. Check the connection and try again.';
+      stateBox.hidden = false;
+    }
+  }
+}
+
+function startSSE(token) {
+  if (sse) { sse.close(); sse = null; }
+
+  sse = new EventSource(`/server/sse/${token}`);
+
+  sse.onopen = () => UI.log('SSE opened');
+
+  sse.onerror = () => {
+    UI.log('SSE error');
+    UI.conn('warn', 'Reconnecting');
+  };
+
+  sse.onmessage = e => {
+    let frame;
+    try {
+      frame = JSON.parse(e.data);
+    } catch (err) {
+      UI.log('Bad SSE frame: ' + e.data);
+      return;
+    }
+
+    const type = frame.type;
+    const data = frame.data || {};
+
+    if (type === 'message') {
+      UI.log(data.message || '');
+    }
+
+    if (type === 'sys' && data.message === 'Your client link successfully') {
+      UI.conn('on', 'Connected');
+      UI.log('Device paired');
+      UI.page('main', true);
+      refreshFiles();
+    }
+
+    if (type === 'transfer') {
+      UI.log(`Transfer: ${data.success} ok, ${data.fail} failed`);
+      refreshFiles();
+    }
+
+    if (type === 'error') {
+      UI.conn('', data.message || 'error');
+      UI.log('Error: ' + (data.message || ''));
+      sse.close();
+      sse = null;
+    }
+  };
+}
+
+document.getElementById('btn-link').onclick = async () => {
+  if (connected) return;
+  connected = true;
+  const btn = document.getElementById('btn-link');
+  if (btn) btn.disabled = true;
+
+  let data;
+  try {
+    const res = await fetch('/server/link/').then(r => r.json());
+    if (!res.ok || !res.data) throw new Error(res.error ? res.error.message : 'link failed');
+    data = res.data;
+  } catch (err) {
+    connected = false;
+    if (btn) btn.disabled = false;
+    UI.conn('warn', 'Failed');
+    document.getElementById('init-status').textContent = 'Could not start a session. Try again.';
+    return;
+  }
+
+  serverToken = data.serverToken;
+  clientToken = data.clientToken;
+
+  UI.conn('warn', 'Waiting');
+  UI.log('Token: ' + serverToken + ' / client ' + clientToken);
+  UI.page('init', false);
+  UI.page('waiting', true);
+
+  startSSE(serverToken);
+
+  try {
+    const res = await fetch('/server/getip/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: serverToken })
+    }).then(r => r.json());
+
+    if (res.ok && res.data && res.data.ips && res.data.ips.length) {
+      const { ips, port } = res.data;
+      UI.ipList(ips, ip => QR.show(ip, port, clientToken));
+      QR.show(ips[0], port, clientToken);
+    } else {
+      UI.log('Could not get local addresses');
+    }
+  } catch (err) {
+    UI.log('Address lookup failed: ' + err);
+  }
+};
+
+document.getElementById('btn-refresh').onclick = () => {
+  UI.log('Refreshing file list');
+  refreshFiles();
+};
+
+const retryBtn = document.getElementById('btn-retry');
+if (retryBtn) retryBtn.onclick = () => { UI.log('Reloading file list'); refreshFiles(); };
+
+document.getElementById('btn-upload').onclick = () => {
+  if (!sse || sse.readyState !== 1) { UI.log('Not connected'); return; }
+  const input = document.getElementById('file-input');
+  if (input) input.click();
+};
+
+document.getElementById('file-input').onchange = async () => {
+  const input = document.getElementById('file-input');
+  if (!input.files.length) return;
+  if (!serverToken) { input.value = ''; return; }
+
+  UI.upload('Uploading...', true);
+  const fd = new FormData();
+  fd.append('token', String(serverToken));
+  fd.append('role', 'server');
+  for (const f of input.files) fd.append('files', f);
+
+  const status = document.getElementById('upload-status');
+  try {
+    const res = await fetch('/server/upload/', { method: 'POST', body: fd }).then(r => r.json());
+    if (!res.ok || !res.data) {
+      const msg = res.error ? res.error.message : 'upload failed';
+      UI.upload('Upload failed: ' + msg, false);
+      if (status) status.className = 'hint';
+      UI.log(`Upload: ${msg}`);
+    } else {
+      UI.upload(`${res.data.success} uploaded, ${res.data.fail} failed`, false);
+      if (status) status.className = 'hint is-ok';
+      UI.log(`Upload: ${res.data.success} ok, ${res.data.fail} failed`);
+    }
+    refreshFiles();
+  } catch (err) {
+    UI.upload('Upload error: ' + err, false);
+    if (status) status.className = 'hint';
+    UI.log('Upload error: ' + err);
+  } finally {
+    input.value = '';
+    const b = document.getElementById('btn-upload');
+    if (b) b.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
